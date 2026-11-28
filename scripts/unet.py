@@ -25,7 +25,8 @@ def block(channels_in, channels_out):
 class UNet(nn.Module):
     # width: 16 makes a small model, 32 makes a big one.
     # slices: 1 means one slice, 3 means the slice and its two neighbours.
-    def __init__(self, width=16, slices=1):
+    # classes: 1 means one answer per pixel (pancreas or not). 3 means background, pancreas or mass.
+    def __init__(self, width=16, slices=1, classes=1):
         super().__init__()
         w = width
 
@@ -44,8 +45,8 @@ class UNet(nn.Module):
         self.grow1 = nn.ConvTranspose2d(w * 2, w, kernel_size=2, stride=2)
         self.up1 = block(w * 2, w)
 
-        # The last part gives one number per pixel. A high number means pancreas.
-        self.final = nn.Conv2d(w, 1, kernel_size=1)
+        # The last part gives one number per pixel for each class. A high number means "this class".
+        self.final = nn.Conv2d(w, classes, kernel_size=1)
 
     # The path a picture takes through the model.
     def forward(self, x):

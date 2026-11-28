@@ -10,7 +10,7 @@ A student research project: deep learning models that find and outline the pancr
 |---|---|---|
 | 1 | Foundations: environment, CT basics, how a model learns | Done |
 | 2 | Data: download, patient-level split, dataset statistics | Done |
-| 3 | Pancreas segmentation with a U-Net | In progress |
+| 3 | Pancreas segmentation with a U-Net | In progress. 2D results written up in [paper/paper.md](paper/paper.md); 3D model next |
 | 4 | Tumor detection | Planned |
 | 5 | Tumor segmentation and volume | Planned |
 | 6 | Research: small tumors, error analysis, comparison with papers | Planned |
@@ -18,7 +18,7 @@ A student research project: deep learning models that find and outline the pancr
 
 ## Experiment log
 
-All scores are on the 42 validation patients. The 42 test patients have not been used.
+Rows 1 to 6 are scored on the 42 validation patients. Row 7 used the 42 locked test patients, once, for the research paper.
 
 | # | Date | What was tried | Result | Conclusion |
 |---|---|---|---|---|
@@ -27,8 +27,10 @@ All scores are on the 42 validation patients. The 42 test patients have not been
 | 3 | 2026-11-13 | Hypothesis: the model is too small. Trained the same U-Net with twice the filters per level (1,927,841 weights, four times as many). Same data, 5 epochs, same settings | Average Dice 0.633 against 0.639. Middle 0.695 against 0.658. Worst 0.064 against 0.209. Still 7 failing patients, and 6 of them are the same patients | Hypothesis rejected. A bigger model does not help, and the same patients fail in both, so the problem is in those scans and in what a 2D slice model can see. One training run each, so a gap of 0.006 is too small to call either model the winner |
 | 4 | 2026-11-13 | Error analysis: why do the same six patients fail with both models? Compared slice thickness, pancreas volume, tumor volume, pixel size and pancreas brightness, then drew the six scans (`outputs/failures.png`) | None of the five measurements separates the six failures from the other 36 patients. In the pictures the model outlines one piece of the pancreas and misses the rest of a long, stretched shape | The failure is "one piece only". New hypothesis: a model that reads one slice at a time cannot follow the pancreas along its length. To be tested with a 3D model. Based on one slice per patient, so this is an observation, not a measurement |
 | 5 | 2026-11-14 | Testing row 4's hypothesis cheaply: the same small U-Net (483,441 weights), but each example holds 3 slices (the one below, the slice itself, the one above). Same slices, same settings, 5 epochs | Average Dice 0.657 against 0.639. Middle 0.687 against 0.658. 5 patients below 0.5 instead of 7 (261 and 357 now pass). 16 patients improved by more than 0.02, 9 got worse | Best model so far, and it supports the hypothesis: seeing neighbouring slices helps. But the gain is small, each model was trained once, and five of the six hard patients still fail (037, 058, 099, 347, 414). Next: a full 3D model that sees the whole scan |
+| 6 | 2026-11-28 | Where are the misses? Measured, per patient, the share of the normal pancreas and the share of the mass (tumor or cyst) inside each model's outline | Small masses are almost always inside. Large and dark masses are often left out: 5 of 6 masses over 20 cm³, and the darker the mass, the more is missed (Spearman 0.48) | The gap: the outline cuts out exactly the abnormal part, which a single Dice score hides. Tested a fix, a "mass-aware" model that learns the mass as its own class (`train_mass.py`). v1 stopped predicting masses, v2 (mass pixels weighted 6×) was unstable and worse (val Dice 0.589). Fix rejected |
+| 7 | 2026-11-28 | Final check on the locked test group (used once) for all four models (`paper_eval.py`, `paper_stats.py`) | Test mean Dice: small 0.642, big 0.628, 3-slice 0.641, mass-aware 0.614 | The 3-slice gain on validation (+0.018) did not repeat on test (−0.001), so it was noise. The mass blind spot holds on both groups. Written up in [paper/paper.md](paper/paper.md) |
 
-Files: `outputs/train_log_unet_small.csv`, `outputs/val_results_unet_small.csv`, `outputs/threshold_results.csv`, `outputs/train_log_unet_big.csv`, `outputs/val_results_unet_big.csv`, `outputs/train_log_unet_3slice.csv`, `outputs/val_results_unet_3slice.csv`.
+Files: `outputs/train_log_unet_small.csv`, `outputs/val_results_unet_small.csv`, `outputs/threshold_results.csv`, `outputs/train_log_unet_big.csv`, `outputs/val_results_unet_big.csv`, `outputs/train_log_unet_3slice.csv`, `outputs/val_results_unet_3slice.csv`, `outputs/train_log_unet_mass_v1.csv`, `outputs/train_log_unet_mass.csv`, and everything in `outputs/paper/`.
 
 ## Folder layout
 
@@ -66,6 +68,10 @@ python scripts/view_scan.py
 | `evaluate.py` | Run as `python scripts/evaluate.py NAME WIDTH` (add ` 3` for a 3-slice model). Scores every validation patient in full 3D. Saves `outputs/val_results_NAME.csv` |
 | `threshold_test.py` | Experiment 2: scores the model at seven different decision bars |
 | `show_failures.py` | Experiment 4: draws the six patients that fail with both models. Saves `outputs/failures.png` |
+| `make_slices_mass.py` | Same as `make_slices_3.py`, but the mask keeps pancreas (1) and mass (2) apart. Saves `data/slices/train3m.npz` and `val3m.npz` |
+| `train_mass.py` | Experiment 6: trains the mass-aware model. Run as `python scripts/train_mass.py unet_mass` (or add `v1` for the first try) |
+| `paper_eval.py` | Scores all four models per patient. Run as `python scripts/paper_eval.py val` or `test`. Saves `outputs/paper/results_GROUP.csv` |
+| `paper_stats.py` | Turns those results into the paper's tables and figures in `outputs/paper/` |
 
 ## Dataset
 
