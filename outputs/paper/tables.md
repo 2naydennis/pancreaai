@@ -52,3 +52,28 @@ Values are medians.
 | both | 3-slice U-Net, mass-aware vs 3-slice U-Net | pancreas_found | -0.042 [-0.066, -0.018] | 22 / 47 | 0.0005 |
 
 Mass-alone Dice of the mass-aware model: val mean 0.198, test mean 0.204, median (both) 0.076.
+
+## Table 5. Masses mostly missed (<50% found), by mass size (val + test)
+
+| Mass size | 2D U-Net (small) | 2D U-Net (big) | 3-slice U-Net | 3-slice U-Net, mass-aware |
+|---|---|---|---|---|
+| smaller than a 2 cm ball (<4.2 cm3) | 5 of 28 | 6 of 28 | 5 of 28 | 4 of 28 |
+| medium (4.2 to 20 cm3) | 9 of 50 | 11 of 50 | 13 of 50 | 14 of 50 |
+| large (>20 cm3) | 5 of 6 | 3 of 6 | 5 of 6 | 5 of 6 |
+
+## Table 6. Spearman correlation with the share of the mass found, per group
+
+| Group | Model | with mass volume | with mass brightness (HU) |
+|---|---|---|---|
+| val | 2D U-Net (small) | rho = -0.59 (p = 0.0000) | rho = 0.51 (p = 0.0006) |
+| val | 2D U-Net (big) | rho = -0.62 (p = 0.0000) | rho = 0.55 (p = 0.0002) |
+| val | 3-slice U-Net | rho = -0.60 (p = 0.0000) | rho = 0.42 (p = 0.0053) |
+| val | 3-slice U-Net, mass-aware | rho = -0.44 (p = 0.0039) | rho = 0.29 (p = 0.0650) |
+| test | 2D U-Net (small) | rho = -0.15 (p = 0.3578) | rho = 0.47 (p = 0.0015) |
+| test | 2D U-Net (big) | rho = -0.16 (p = 0.3089) | rho = 0.43 (p = 0.0049) |
+| test | 3-slice U-Net | rho = -0.06 (p = 0.7292) | rho = 0.49 (p = 0.0009) |
+| test | 3-slice U-Net, mass-aware | rho = -0.12 (p = 0.4413) | rho = 0.42 (p = 0.0053) |
+
+Small model: 19 of 84 masses mostly missed. In 9 of them at least half of the normal pancreas was found.
+
+Small model, masses below 40 HU: 9 of 19 mostly missed. Other masses: 10 of 65. The 40 HU line was picked after seeing the data.
