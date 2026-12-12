@@ -18,7 +18,7 @@ A student research project: deep learning models that find and outline the pancr
 
 ## Experiment log
 
-Rows 1 to 6 are scored on the 42 validation patients. Row 7 used the 42 locked test patients, once, for the research paper. Rows 8 and 9 use the 197 training patients, each scored by a model that had not seen them.
+Rows 1 to 6 are scored on the 42 validation patients. Row 7 used the 42 locked test patients, once, for the research paper. Rows 8 to 10 use the 197 training patients, each scored by a model that had not seen them.
 
 | # | Date | What was tried | Result | Conclusion |
 |---|---|---|---|---|
@@ -31,6 +31,7 @@ Rows 1 to 6 are scored on the 42 validation patients. Row 7 used the 42 locked t
 | 7 | 2026-11-28 | Final check on the locked test group (used once) for all four models (`paper_eval.py`, `paper_stats.py`) | Test mean Dice: small 0.642, big 0.628, 3-slice 0.641, mass-aware 0.614 | The 3-slice gain on validation (+0.018) did not repeat on test (−0.001), so it was noise. Masses were mostly missed in 8 of 42 (validation) and 11 of 42 (test) patients with the small model. Written up in [paper/paper.md](paper/paper.md) |
 | 8 | 2026-11-29 | Planned study (`paper/analysis_plan.md`): five-fold cross-validation over the 197 training patients, small model, three tests chosen in advance | Mostly missed: 32 of 197. Share inside against brightness ρ = 0.23 (Holm p = 0.002), against volume ρ = −0.30 (p = 0.00007), large against small 9 of 20 against 13 of 82 (p = 0.012) | All three links are real here, but weak, and a joint model cannot separate size from brightness. A box around every piece of the outline, grown by 10 mm, holds at least 95% of the mass in 194 of 197 patients, so leaving the outline is not the same as leaving the search region |
 | 9 | 2026-11-29 | Planned causal test (`paper/causal_plan.md`): change only the brightness of the mass in the scan and ask the same model again | Missed dark masses matched to the pancreas: +0.190 share inside (n = 14). Found masses darkened to 20 HU: −0.121 (n = 160) | **Unresolved** by the rules written beforehand: 14 patients qualified and 20 were needed, and both effects were smaller than required. Only 14 of the 32 missed masses were at least 20 HU darker than the pancreas, and 16 of the 32 were neither that much darker nor below 40 HU, so darkness cannot be the whole explanation |
+| 10 | 2026-12-12 | Planned 3D study (`paper/plan_3d.md`): MONAI 3D U-Net (4.8 million weights), 4,000 steps of 96×96×48 cubes, on the same five folds of the 197 training patients, compared patient by patient with the 2D small model | Share of mass inside: 3D 0.559, 2D 0.793, difference −0.234 [−0.279, −0.189]. Normal pancreas inside: 0.513 against 0.708. Dice 0.602 against 0.666. Mostly missed: 81 against 32 | **3D keeps less of the mass inside**, by the rule written before training. Exploratory check (`cv3d_explore.py`): the 3D model draws about 0.6 of the true size, even on patients it trained on, so it is undertrained, not broken; the outlines line up with the scan. A lower cutoff helps a little (share of mass inside 0.665 at 0.1) but does not reach 2D. This tests this short 3D training, not whether 3D can help. Two notes: `cv3d_stats.py` was pushed after three folds had finished, unopened, and it matches the copy written before training; the scores use the same formulas as the 2D study in a new file, not the same code |
 
 Files: `outputs/train_log_unet_small.csv`, `outputs/val_results_unet_small.csv`, `outputs/threshold_results.csv`, `outputs/train_log_unet_big.csv`, `outputs/val_results_unet_big.csv`, `outputs/train_log_unet_3slice.csv`, `outputs/val_results_unet_3slice.csv`, `outputs/train_log_unet_mass_v1.csv`, `outputs/train_log_unet_mass.csv`, and everything in `outputs/paper/`.
 
@@ -81,6 +82,10 @@ python scripts/view_scan.py
 | `causal_stats.py` | Applies the decision rules of the causal plan. Run with `test` or `run` |
 | `causal_explore.py` | Exploratory tables, written after the causal result was seen |
 | `causal_figures.py` | Draws the failure types, the edited scans and the dose-response curves |
+| `make_volumes.py` | Turns each training scan into a 3D volume with slices 2.5 mm apart. Saves `data/volumes/` |
+| `train_3d.py` | The 3D study: trains a MONAI 3D U-Net five times and scores the hidden patients |
+| `cv3d_stats.py` | Applies the rules of `paper/plan_3d.md`. Run with `test` or `run` |
+| `cv3d_explore.py` | Exploratory: why the 3D model draws too little |
 | `reproduce.py` | One command that redoes the tables of the planned studies and compares them with the saved ones |
 
 ## Dataset
