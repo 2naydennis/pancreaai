@@ -1,6 +1,6 @@
 # cv3d_stats.py: applies the rules of paper/plan_3d.md to the 3D and 2D results.
-# Run: python scripts/cv3d_stats.py test   or   python scripts/cv3d_stats.py run
-# Saves: outputs/paper/cv3d_tables.md
+# Run: python scripts/cv3d_stats.py test   or   python scripts/cv3d_stats.py run   (add cv3d_long for the longer run)
+# Saves: outputs/paper/NAME_tables.md, NAME is cv3d or cv3d_long
 
 import sys
 import csv
@@ -65,8 +65,11 @@ if __name__ == "__main__":
     if sys.argv[1] == "test":
         test()
     else:
-        a, b = load("outputs/paper/cv3d_fold*.csv"), load("outputs/paper/cv_1_fold*.csv")
+        name = sys.argv[2] if len(sys.argv) > 2 else "cv3d"
+        a, b = load(f"outputs/paper/{name}_fold*.csv"), load("outputs/paper/cv_1_fold*.csv")
         assert len(a) == 197, "all five 3D folds must be finished"
         lines = analyse(a, b)[1]
-        open("outputs/paper/cv3d_tables.md", "w").write("\n".join(lines) + "\n")
+        if name != "cv3d":    # The longer run is also compared with the short one, with no rule.
+            lines += ["\n## Long 3D against short 3D (no rule)\n"] + analyse(a, load("outputs/paper/cv3d_fold*.csv"))[1][1:-1]
+        open(f"outputs/paper/{name}_tables.md", "w").write("\n".join(lines) + "\n")
         print("\n".join(lines))

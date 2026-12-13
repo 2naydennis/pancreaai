@@ -1,7 +1,8 @@
 # train_3d.py: the 3D study from paper/plan_3d.md.
 # Trains a 3D model 5 times, each time hiding one fifth of the 197 training patients, then scores the hidden ones.
-# Run: python scripts/train_3d.py        (needs data/volumes from make_volumes.py)
-# Saves: models/cv3d_foldK.pt and outputs/paper/cv3d_foldK.csv. A finished fold is skipped if you run it again.
+# Run: python scripts/train_3d.py        (4,000 steps, needs data/volumes from make_volumes.py)
+#      python scripts/train_3d.py long   (20,000 steps, see paper/plan_3d_long.md). Add fold numbers to run only those, e.g. long 0 1
+# Saves: models/NAME_foldK.pt and outputs/paper/NAME_foldK.csv, NAME is cv3d or cv3d_long. A finished fold is skipped if you run it again.
 
 import os
 import sys
@@ -17,10 +18,13 @@ from monai.networks.nets import UNet
 from monai.losses import DiceCELoss
 from monai.inferers import sliding_window_inference
 
-STEPS, BATCH, PATCH = 4000, 4, (48, 96, 96)     # Patch is slices, rows, columns.
+BATCH, PATCH = 4, (48, 96, 96)     # Patch is slices, rows, columns.
 TEST = len(sys.argv) > 1 and sys.argv[1] == "test"    # A quick check: few steps, two patients, nothing saved.
+LONG = len(sys.argv) > 1 and sys.argv[1] == "long"
+STEPS, NAME = (20000, "cv3d_long") if LONG else (4000, "cv3d")
+ONLY = [int(a) for a in sys.argv[2:]] if LONG and len(sys.argv) > 2 else range(5)    # Which folds to run.
 folder = "data/Task07_Pancreas"
-device = "mps" if torch.backends.mps.is_available() else "cpu"
+device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 
 # The same five groups as the 2D study.
 names = sorted(json.load(open("splits.json"))["train"])
@@ -82,8 +86,12 @@ def score(model, name):
     truth, organ, mass = label > 0, label == 1, label == 2
     return [2 * (outline & truth).sum() / (outline.sum() + truth.sum()), (outline & organ).sum() / organ.sum(), (outline & mass).sum() / mass.sum()]
 
+os.makedirs("outputs/paper", exist_ok=True)
+os.makedirs("models", exist_ok=True)
 for k, hidden in enumerate(folds):
-    path = f"outputs/paper/cv3d_fold{k}.csv"
+    if k not in ONLY:
+        continue
+    path = f"outputs/paper/{NAME}_fold{k}.csv"
     if os.path.exists(path) and not TEST:
         print("fold", k, "already done")
         continue
@@ -95,6 +103,6 @@ for k, hidden in enumerate(folds):
     if TEST:
         print("test run worked. Its scores mean nothing and are not saved.")
         break
-    torch.save(model.state_dict(), f"models/cv3d_fold{k}.pt")
+    torch.save(model.state_dict(), f"models/{NAME}_fold{k}.pt")
     with open(path, "w", newline="") as f:
         csv.writer(f).writerows([["patient", "fold", "dice", "pancreas_found", "mass_found"]] + rows)
