@@ -11,10 +11,10 @@ A student research project: deep learning models that find and outline the pancr
 | 1 | Foundations: environment, CT basics, how a model learns | Done |
 | 2 | Data: download, patient-level split, dataset statistics | Done |
 | 3 | Pancreas segmentation with a U-Net | In progress. The 2D and 3D results and the planned studies are written up in [paper/paper.md](paper/paper.md) |
-| 4 | Tumor detection | Planned |
-| 5 | Tumor segmentation and volume | Planned |
+| 4 | Tumor detection | In progress. Plan: [paper/plan_mass.md](paper/plan_mass.md) |
+| 5 | Tumor segmentation and volume | In progress, same plan and same model as Stage 4 |
 | 6 | Research: small tumors, error analysis, comparison with papers | Planned |
-| 7 | Streamlit app | Planned |
+| 7 | Streamlit app | First version works on this computer: `streamlit run scripts/app.py`. Not a medical device |
 
 ## Experiment log
 
@@ -89,6 +89,10 @@ python scripts/view_scan.py
 | `cv3d_explore.py` | Exploratory: why the short 3D run draws too little |
 | `cv3d_long_explore.py` | Exploratory: drawn size, shared misses and the 2D against 3D figure for the long run |
 | `pack_kaggle.py` | Packs the volumes and scripts for the Kaggle run |
+| `train_mass3d.py` | Stages 4 and 5: trains a 3D model that looks only for the mass, on the same five folds. Continues from the last save if it was stopped |
+| `save_outlines.py` | Saves the 2D model's pancreas outline of each hidden patient. Run as `python scripts/save_outlines.py FOLD` |
+| `mass3d_stats.py` | Applies the rules of `paper/plan_mass.md`. Run with `test`, `check` or `run` |
+| `app.py` | Demo: shows the pancreas outline and the mass candidates on a scan. Run as `streamlit run scripts/app.py`. Needs the dataset and the trained models, which are not in this repository |
 | `reproduce.py` | One command that redoes the tables of the planned studies and compares them with the saved ones |
 
 ## Dataset
@@ -118,5 +122,5 @@ Citation: Simpson et al., "A large annotated medical image dataset for the devel
 ```bash
 uv venv --python 3.12
 source .venv/bin/activate
-uv pip install torch monai numpy SimpleITK scikit-learn matplotlib
+uv pip install torch monai numpy SimpleITK scikit-learn matplotlib streamlit
 ```
