@@ -1,8 +1,10 @@
 # make_volumes.py: turns each training scan into a small 3D volume for the 3D model.
-# Run: python scripts/make_volumes.py
+# Run: python scripts/make_volumes.py       (the 197 training patients)
+#      python scripts/make_volumes.py val   (the 42 validation patients, for the check in paper/plan_mass.md)
 # Saves: data/volumes/NAME.npz (one file per patient: image and mask)
 
 import os
+import sys
 import json
 import numpy as np
 import SimpleITK as sitk
@@ -10,7 +12,8 @@ from scipy import ndimage
 
 folder = "data/Task07_Pancreas"
 os.makedirs("data/volumes", exist_ok=True)
-names = sorted(json.load(open("splits.json"))["train"])    # Only the 197 training patients.
+group = sys.argv[1] if len(sys.argv) > 1 else "train"
+names = sorted(json.load(open("splits.json"))[group])
 
 for name in names:
     scan = sitk.ReadImage(folder + "/imagesTr/" + name)
