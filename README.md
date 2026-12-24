@@ -10,7 +10,7 @@ A student research project: deep learning models that find and outline the pancr
 |---|---|---|
 | 1 | Foundations: environment, CT basics, how a model learns | Done |
 | 2 | Data: download, patient-level split, dataset statistics | Done |
-| 3 | Pancreas segmentation with a U-Net | In progress. 2D results and the planned studies are written up in [paper/paper.md](paper/paper.md); 3D model next |
+| 3 | Pancreas segmentation with a U-Net | In progress. The 2D and 3D results and the planned studies are written up in [paper/paper.md](paper/paper.md) |
 | 4 | Tumor detection | Planned |
 | 5 | Tumor segmentation and volume | Planned |
 | 6 | Research: small tumors, error analysis, comparison with papers | Planned |
@@ -18,7 +18,7 @@ A student research project: deep learning models that find and outline the pancr
 
 ## Experiment log
 
-Rows 1 to 6 are scored on the 42 validation patients. Row 7 used the 42 locked test patients, once, for the research paper. Rows 8 to 10 use the 197 training patients, each scored by a model that had not seen them.
+Rows 1 to 6 are scored on the 42 validation patients. Row 7 used the 42 locked test patients, once, for the research paper. Rows 8 to 11 use the 197 training patients, each scored by a model that had not seen them.
 
 | # | Date | What was tried | Result | Conclusion |
 |---|---|---|---|---|
@@ -32,6 +32,7 @@ Rows 1 to 6 are scored on the 42 validation patients. Row 7 used the 42 locked t
 | 8 | 2026-11-29 | Planned study (`paper/analysis_plan.md`): five-fold cross-validation over the 197 training patients, small model, three tests chosen in advance | Mostly missed: 32 of 197. Share inside against brightness ρ = 0.23 (Holm p = 0.002), against volume ρ = −0.30 (p = 0.00007), large against small 9 of 20 against 13 of 82 (p = 0.012) | All three links are real here, but weak, and a joint model cannot separate size from brightness. A box around every piece of the outline, grown by 10 mm, holds at least 95% of the mass in 194 of 197 patients, so leaving the outline is not the same as leaving the search region |
 | 9 | 2026-11-29 | Planned causal test (`paper/causal_plan.md`): change only the brightness of the mass in the scan and ask the same model again | Missed dark masses matched to the pancreas: +0.190 share inside (n = 14). Found masses darkened to 20 HU: −0.121 (n = 160) | **Unresolved** by the rules written beforehand: 14 patients qualified and 20 were needed, and both effects were smaller than required. Only 14 of the 32 missed masses were at least 20 HU darker than the pancreas, and 16 of the 32 were neither that much darker nor below 40 HU, so darkness cannot be the whole explanation |
 | 10 | 2026-12-12 | Planned 3D study (`paper/plan_3d.md`): MONAI 3D U-Net (4.8 million weights), 4,000 steps of 96×96×48 cubes, on the same five folds of the 197 training patients, compared patient by patient with the 2D small model | Share of mass inside: 3D 0.559, 2D 0.793, difference −0.234 [−0.279, −0.189]. Normal pancreas inside: 0.513 against 0.708. Dice 0.602 against 0.666. Mostly missed: 81 against 32 | **3D keeps less of the mass inside**, by the rule written before training. Exploratory check (`cv3d_explore.py`): the 3D model draws about 0.6 of the true size, even on patients it trained on, so it is undertrained, not broken; the outlines line up with the scan. A lower cutoff helps a little (share of mass inside 0.665 at 0.1) but does not reach 2D. This tests this short 3D training, not whether 3D can help. Two notes: `cv3d_stats.py` was pushed after three folds had finished, unopened, and it matches the copy written before training; the scores use the same formulas as the 2D study in a new file, not the same code |
+| 11 | 2026-12-24 | Planned longer 3D run (`paper/plan_3d_long.md`): the same 3D model and folds as row 10, 20,000 steps instead of 4,000, on a Kaggle GPU | Share of mass inside: 3D 0.803, 2D 0.793, difference +0.010 [−0.020, +0.040]. Mostly missed: 34 against 32 (McNemar p = 0.82). Normal pancreas inside: 0.756 against 0.708, difference +0.048 [+0.030, +0.066]. Dice 0.764 against 0.666, difference +0.098 [+0.085, +0.111] | **No clear difference** in how much of the mass is kept inside, by the rule written before training. The 3D model does outline the organ better, so a better Dice did not mean fewer missed masses. Row 10's poor result came from too little training. Exploratory check (`cv3d_long_explore.py`): 3D draws about 0.95 of the true size, and about 82% of its drawing is correct against 67% for 2D. 23 masses are mostly missed by both models. Limits: one run per fold, one seed, and 3D and 2D differ in more than one way. Three notes: a first run stopped partway and was restarted from the beginning, and none of its scores were used; the same seed gave slightly different losses in the two runs, so a repeat would not match exactly; after the result, only the column labels of the long-against-short table were changed in `cv3d_stats.py` |
 
 Files: `outputs/train_log_unet_small.csv`, `outputs/val_results_unet_small.csv`, `outputs/threshold_results.csv`, `outputs/train_log_unet_big.csv`, `outputs/val_results_unet_big.csv`, `outputs/train_log_unet_3slice.csv`, `outputs/val_results_unet_3slice.csv`, `outputs/train_log_unet_mass_v1.csv`, `outputs/train_log_unet_mass.csv`, and everything in `outputs/paper/`.
 
@@ -83,9 +84,11 @@ python scripts/view_scan.py
 | `causal_explore.py` | Exploratory tables, written after the causal result was seen |
 | `causal_figures.py` | Draws the failure types, the edited scans and the dose-response curves |
 | `make_volumes.py` | Turns each training scan into a 3D volume with slices 2.5 mm apart. Saves `data/volumes/` |
-| `train_3d.py` | The 3D study: trains a MONAI 3D U-Net five times and scores the hidden patients |
-| `cv3d_stats.py` | Applies the rules of `paper/plan_3d.md`. Run with `test` or `run` |
-| `cv3d_explore.py` | Exploratory: why the 3D model draws too little |
+| `train_3d.py` | The 3D study: trains a MONAI 3D U-Net five times and scores the hidden patients. `long` trains for 20,000 steps |
+| `cv3d_stats.py` | Applies the rules of `paper/plan_3d.md`. Run with `test`, `run` or `run cv3d_long` |
+| `cv3d_explore.py` | Exploratory: why the short 3D run draws too little |
+| `cv3d_long_explore.py` | Exploratory: drawn size, shared misses and the 2D against 3D figure for the long run |
+| `pack_kaggle.py` | Packs the volumes and scripts for the Kaggle run |
 | `reproduce.py` | One command that redoes the tables of the planned studies and compares them with the saved ones |
 
 ## Dataset

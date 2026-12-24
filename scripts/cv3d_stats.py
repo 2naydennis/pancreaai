@@ -70,6 +70,6 @@ if __name__ == "__main__":
         assert len(a) == 197, "all five 3D folds must be finished"
         lines = analyse(a, b)[1]
         if name != "cv3d":    # The longer run is also compared with the short one, with no rule.
-            lines += ["\n## Long 3D against short 3D (no rule)\n"] + analyse(a, load("outputs/paper/cv3d_fold*.csv"))[1][1:-1]
+            lines += ["\n## Long 3D against short 3D (no rule)\n"] + [t.replace("3D", "long").replace("2D", "short") for t in analyse(a, load("outputs/paper/cv3d_fold*.csv"))[1][1:-1]]
         open(f"outputs/paper/{name}_tables.md", "w").write("\n".join(lines) + "\n")
         print("\n".join(lines))
