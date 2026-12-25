@@ -11,14 +11,14 @@ A student research project: deep learning models that find and outline the pancr
 | 1 | Foundations: environment, CT basics, how a model learns | Done |
 | 2 | Data: download, patient-level split, dataset statistics | Done |
 | 3 | Pancreas segmentation with a U-Net | In progress. The 2D and 3D results and the planned studies are written up in [paper/paper.md](paper/paper.md) |
-| 4 | Tumor detection | In progress. Plan: [paper/plan_mass.md](paper/plan_mass.md) |
-| 5 | Tumor segmentation and volume | In progress, same plan and same model as Stage 4 |
-| 6 | Research: small tumors, error analysis, comparison with papers | Planned |
+| 4 | Tumor detection | First study done: about half of the masses are found (row 12). Plan: [paper/plan_mass.md](paper/plan_mass.md) |
+| 5 | Tumor segmentation and volume | First study done, same model: outlines and volumes are not accurate yet (row 12) |
+| 6 | Research: small tumors, error analysis, comparison with papers | In progress. Small masses and errors of the mass model are in Section 5.9 of the paper |
 | 7 | Streamlit app | First version works on this computer: `streamlit run scripts/app.py`. Not a medical device |
 
 ## Experiment log
 
-Rows 1 to 6 are scored on the 42 validation patients. Row 7 used the 42 locked test patients, once, for the research paper. Rows 8 to 11 use the 197 training patients, each scored by a model that had not seen them.
+Rows 1 to 6 are scored on the 42 validation patients. Row 7 used the 42 locked test patients, once, for the research paper. Rows 8 to 12 use the 197 training patients, each scored by a model that had not seen them.
 
 | # | Date | What was tried | Result | Conclusion |
 |---|---|---|---|---|
@@ -33,6 +33,7 @@ Rows 1 to 6 are scored on the 42 validation patients. Row 7 used the 42 locked t
 | 9 | 2026-11-29 | Planned causal test (`paper/causal_plan.md`): change only the brightness of the mass in the scan and ask the same model again | Missed dark masses matched to the pancreas: +0.190 share inside (n = 14). Found masses darkened to 20 HU: −0.121 (n = 160) | **Unresolved** by the rules written beforehand: 14 patients qualified and 20 were needed, and both effects were smaller than required. Only 14 of the 32 missed masses were at least 20 HU darker than the pancreas, and 16 of the 32 were neither that much darker nor below 40 HU, so darkness cannot be the whole explanation |
 | 10 | 2026-12-12 | Planned 3D study (`paper/plan_3d.md`): MONAI 3D U-Net (4.8 million weights), 4,000 steps of 96×96×48 cubes, on the same five folds of the 197 training patients, compared patient by patient with the 2D small model | Share of mass inside: 3D 0.559, 2D 0.793, difference −0.234 [−0.279, −0.189]. Normal pancreas inside: 0.513 against 0.708. Dice 0.602 against 0.666. Mostly missed: 81 against 32 | **3D keeps less of the mass inside**, by the rule written before training. Exploratory check (`cv3d_explore.py`): the 3D model draws about 0.6 of the true size, even on patients it trained on, so it is undertrained, not broken; the outlines line up with the scan. A lower cutoff helps a little (share of mass inside 0.665 at 0.1) but does not reach 2D. This tests this short 3D training, not whether 3D can help. Two notes: `cv3d_stats.py` was pushed after three folds had finished, unopened, and it matches the copy written before training; the scores use the same formulas as the 2D study in a new file, not the same code |
 | 11 | 2026-12-24 | Planned longer 3D run (`paper/plan_3d_long.md`): the same 3D model and folds as row 10, 20,000 steps instead of 4,000, on a Kaggle GPU | Share of mass inside: 3D 0.803, 2D 0.793, difference +0.010 [−0.020, +0.040]. Mostly missed: 34 against 32 (McNemar p = 0.82). Normal pancreas inside: 0.756 against 0.708, difference +0.048 [+0.030, +0.066]. Dice 0.764 against 0.666, difference +0.098 [+0.085, +0.111] | **No clear difference** in how much of the mass is kept inside, by the rule written before training. The 3D model does outline the organ better, so a better Dice did not mean fewer missed masses. Row 10's poor result came from too little training. Exploratory check (`cv3d_long_explore.py`): 3D draws about 0.95 of the true size, and about 82% of its drawing is correct against 67% for 2D. 23 masses are mostly missed by both models. Limits: one run per fold, one seed, and 3D and 2D differ in more than one way. Three notes: a first run stopped partway and was restarted from the beginning, and none of its scores were used; the same seed gave slightly different losses in the two runs, so a repeat would not match exactly; after the result, only the column labels of the long-against-short table were changed in `cv3d_stats.py` |
+| 12 | 2026-12-25 | Planned study (`paper/plan_mass.md`): a 3D U-Net trained only on the mass, 6,000 steps, same five folds of the 197 training patients. Can it find the mass? | Found 102 of 197 masses (52%), with 1.75 false candidates per patient. Masses the 2D outline mostly misses: 6 of 32 found, against 96 of 165 (Holm p = 0.0001). Small against the rest: 41 of 82 against 61 of 115 (p = 0.77). Mass Dice 0.232. Drawn volume 0.62 of the true volume (median, found masses) | The masses the outline leaves out are also the ones this model tends to miss. It is a weak detector. Exploratory: it found 39 of 40 masses in patients it trained on and 20 of the same 40 when they were hidden, so it needs more variety in training (augmentation), not only more steps |
 
 Files: `outputs/train_log_unet_small.csv`, `outputs/val_results_unet_small.csv`, `outputs/threshold_results.csv`, `outputs/train_log_unet_big.csv`, `outputs/val_results_unet_big.csv`, `outputs/train_log_unet_3slice.csv`, `outputs/val_results_unet_3slice.csv`, `outputs/train_log_unet_mass_v1.csv`, `outputs/train_log_unet_mass.csv`, and everything in `outputs/paper/`.
 
@@ -92,6 +93,7 @@ python scripts/view_scan.py
 | `train_mass3d.py` | Stages 4 and 5: trains a 3D model that looks only for the mass, on the same five folds. Continues from the last save if it was stopped |
 | `save_outlines.py` | Saves the 2D model's pancreas outline of each hidden patient. Run as `python scripts/save_outlines.py FOLD` |
 | `mass3d_stats.py` | Applies the rules of `paper/plan_mass.md`. Run with `test`, `check` or `run` |
+| `mass3d_explore.py` | Exploratory: which masses are lost, seen against hidden patients, and the two figures. Run with `fit` first |
 | `app.py` | Demo: shows the pancreas outline and the mass candidates on a scan. Run as `streamlit run scripts/app.py`. Needs the dataset and the trained models, which are not in this repository |
 | `reproduce.py` | One command that redoes the tables of the planned studies and compares them with the saved ones |
 

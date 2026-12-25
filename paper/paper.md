@@ -8,9 +8,11 @@
 
 **Update, 2026-12-24.** This version adds a planned comparison with a 3D model (Sections 4.6 and 5.8). No earlier number changed.
 
+**Update, 2026-12-25.** This version adds a planned study of a 3D model trained to find the mass itself (Sections 4.7 and 5.9). No earlier number changed.
+
 ## Abstract
 
-Pancreas segmentation is usually judged with one overlap score (Dice), which hides *which* tissue is missing. Using the public Medical Segmentation Decathlon pancreas dataset (281 patients with a pancreatic mass, split by patient into 197 training, 42 validation and 42 test patients), I trained four small 2D U-Net variants on a laptop and measured separately how much of the normal pancreas and how much of the mass each outline covered. In 19 of 84 evaluated patients (23%), the baseline outline contained less than half of the mass. Darker masses were missed more often on validation and on test (Spearman ρ = 0.51 and 0.47). The link with size appeared on validation (ρ = −0.59) and not on test (−0.15, p = 0.36). Those 84 patients produced the questions, so I wrote a plan and tested the answers on the 197 training patients with five-fold cross-validation, each patient scored by a model that had not seen them. There, 32 of 197 masses (16%) were mostly missed. All three planned tests were significant: share inside against brightness (ρ = 0.23), against volume (ρ = −0.30), and large against small masses (9 of 20 against 13 of 82 mostly missed). Brightness and volume could not be separated in a joint model. A second plan asked whether low brightness *causes* the miss, by changing only the brightness of the mass in the scan. The verdict under rules written beforehand is **unresolved**. Only 14 patients qualified for the main test and 20 were required. Matching the mass to the pancreas raised the share inside by 19 percentage points (95% CI 9 to 30), and darkening found masses lowered it by 12 (9 to 15). Both changes were smaller than the plan required. Only 14 of the 32 missed masses were at least 20 HU darker than the pancreas, and 16 of the 32 were neither that much darker nor below 40 HU, so darkness cannot be the whole explanation for this model. Two further plans asked whether a 3D model keeps more of the mass inside on the same 197 patients. A first 3D run of 4,000 steps was undertrained and kept less (0.559 against 0.793). A second run of 20,000 steps reached a higher Dice than 2D (0.764 against 0.666) and found more of the normal pancreas, but the share of the mass inside showed **no clear difference** (0.803 against 0.793, difference +0.010, 95% CI −0.020 to +0.040), and 34 masses were mostly missed against 32. A clear gain in Dice came without a clear gain on the mass.
+Pancreas segmentation is usually judged with one overlap score (Dice), which hides *which* tissue is missing. Using the public Medical Segmentation Decathlon pancreas dataset (281 patients with a pancreatic mass, split by patient into 197 training, 42 validation and 42 test patients), I trained four small 2D U-Net variants on a laptop and measured separately how much of the normal pancreas and how much of the mass each outline covered. In 19 of 84 evaluated patients (23%), the baseline outline contained less than half of the mass. Darker masses were missed more often on validation and on test (Spearman ρ = 0.51 and 0.47). The link with size appeared on validation (ρ = −0.59) and not on test (−0.15, p = 0.36). Those 84 patients produced the questions, so I wrote a plan and tested the answers on the 197 training patients with five-fold cross-validation, each patient scored by a model that had not seen them. There, 32 of 197 masses (16%) were mostly missed. All three planned tests were significant: share inside against brightness (ρ = 0.23), against volume (ρ = −0.30), and large against small masses (9 of 20 against 13 of 82 mostly missed). Brightness and volume could not be separated in a joint model. A second plan asked whether low brightness *causes* the miss, by changing only the brightness of the mass in the scan. The verdict under rules written beforehand is **unresolved**. Only 14 patients qualified for the main test and 20 were required. Matching the mass to the pancreas raised the share inside by 19 percentage points (95% CI 9 to 30), and darkening found masses lowered it by 12 (9 to 15). Both changes were smaller than the plan required. Only 14 of the 32 missed masses were at least 20 HU darker than the pancreas, and 16 of the 32 were neither that much darker nor below 40 HU, so darkness cannot be the whole explanation for this model. Two further plans asked whether a 3D model keeps more of the mass inside on the same 197 patients. A first 3D run of 4,000 steps was undertrained and kept less (0.559 against 0.793). A second run of 20,000 steps reached a higher Dice than 2D (0.764 against 0.666) and found more of the normal pancreas, but the share of the mass inside showed **no clear difference** (0.803 against 0.793, difference +0.010, 95% CI −0.020 to +0.040), and 34 masses were mostly missed against 32. A clear gain in Dice came without a clear gain on the mass. A last plan asked whether a 3D model trained only on the mass can find it. It found 102 of 197 masses (52%), with 1.75 false candidates per patient. It found 6 of the 32 masses that the 2D outline mostly misses, against 96 of the other 165 (19% against 58%, Holm p = 0.0001), so in this project the masses that the outline leaves out are also the ones that a dedicated model tends to miss. Small masses were not found less often than the rest (50% against 53%). The outlines were poor (mean mass Dice 0.232), and the model did far better on patients it had trained on, so it is a weak detector and not a clinical one.
 
 ## 1. Introduction
 
@@ -28,7 +30,8 @@ The contributions are:
 2. A planned test of the resulting questions on 197 other patients.
 3. A planned causal test: the brightness of the mass is changed in the scan, and the same model is asked again. Its result is unresolved and is reported that way.
 4. A planned comparison with a 3D model on the same 197 patients: Dice rose, and the share of the mass inside did not clearly change.
-5. A one-change fix, "mass-aware" training, which did not work.
+5. A planned test of a 3D model trained to find the mass: it finds about half of the masses, and few of those that the pancreas outline mostly misses.
+6. A one-change fix, "mass-aware" training, which did not work.
 
 ## 2. Related work
 
@@ -40,7 +43,7 @@ The contributions are:
 
 ## 3. Data
 
-The MSD Task07 pancreas training set provides 281 labelled CT scans [1, 2]. Every patient has a mass, so there are no healthy controls. The 281 patients were split once, at patient level, with a fixed random seed (42): 197 for training, 42 for validation and 42 for testing. No patient appears in more than one group. The test group was locked: it was not used for any training, model choice or tuning, and was scored once, after all four models were final. The studies in Sections 5.5, 5.6 and 5.8 use only the 197 training patients, with new models.
+The MSD Task07 pancreas training set provides 281 labelled CT scans [1, 2]. Every patient has a mass, so there are no healthy controls. The 281 patients were split once, at patient level, with a fixed random seed (42): 197 for training, 42 for validation and 42 for testing. No patient appears in more than one group. The test group was locked: it was not used for any training, model choice or tuning, and was scored once, after all four models were final. The studies in Sections 5.5, 5.6, 5.8 and 5.9 use only the 197 training patients, with new models.
 
 | Group | Patients | Mass volume, median (range) | Masses smaller than a 2 cm ball (<4.2 cm³) | Masses larger than 20 cm³ |
 |---|---|---|---|---|
@@ -117,9 +120,21 @@ The first run had 4,000 steps. After its result was known, a second plan (`paper
 
 Both plans were public before the training they describe. The script that applies the rule was published after three of the five short folds had finished, before their scores were opened. A first attempt at the long run stopped partway. It was restarted from the beginning, and none of its scores were used. After the long result, only the column labels of one table were changed in that script.
 
+### 4.7 Planned study: finding the mass itself
+
+Section 5.5 shows that a wide region around the outline usually still holds the mass. It does not show that a model would find the mass there. `paper/plan_mass.md` tests that with a 3D model whose only target is the mass.
+
+- **Model and data:** the same 3D `UNet`, volumes, blocks and folds as in Section 4.6. Each fold starts from the short 3D pancreas model of the same fold, which had not seen the hidden patients either. Training took 6,000 steps, with half of the blocks centred on the mass and a learning rate that falls from 0.001 to 0. The number of steps was what one night on the laptop allows.
+- **Candidates:** the probability is cut at 0.5, and every connected piece of at least 0.1 cm³ is a candidate. Its score is its mean probability. A mass is **found** if a candidate overlaps it with an intersection over union of at least 0.1. That is a low bar.
+- **Three tests with Holm correction:** (1, main) found or not in the 32 masses that the 2D outline mostly misses, against the other 165; (2) found or not in masses under 4.189 cm³, against the rest; (3) whether the best-scoring candidate hits, in the whole scan against only the candidates whose centre is within 10 mm of the 2D outline.
+- **Estimates without a test:** share found, false candidates per patient, mass Dice, and drawn against true volume.
+- **Safety check:** after 1,000 steps of the first fold, the model had to hit the mass in at least 10 of the 42 validation patients, or training would stop. It hit 20.
+
+The plan, the training code and the scoring code were committed on the author's computer on 2026-12-24 at 21:24 and 21:25, before the training they describe. They were not public at that moment, so those commit times are the only proof of the order. While the demo app was being tested, the candidates of three hidden patients of the first fold were seen before the other folds had finished. Nothing was changed after that.
+
 ## 5. Results
 
-All numbers in Sections 5.1 to 5.4 are per patient, from the full 3D outline. "Val" is the validation group, "test" is the locked test group scored once, and "both" pools the 84 patients. Full tables, including confidence intervals and p-values for every comparison, are in `outputs/paper/tables.md`. Sections 5.5 to 5.8 use the 197 training patients.
+All numbers in Sections 5.1 to 5.4 are per patient, from the full 3D outline. "Val" is the validation group, "test" is the locked test group scored once, and "both" pools the 84 patients. Full tables, including confidence intervals and p-values for every comparison, are in `outputs/paper/tables.md`. Sections 5.5 to 5.9 use the 197 training patients.
 
 ### 5.1 Overall scores
 
@@ -256,6 +271,43 @@ The rest is exploratory, written after the long result was seen (`outputs/paper/
 - In the 34 patients whose mass was mostly missed by 3D, the median Dice was 0.65, and in 26 of them at least half of the normal pancreas was found.
 - 3D mostly missed 8 of 82 small masses (2D: 13), 14 of 95 medium (10) and 12 of 20 large (9).
 
+### 5.9 Planned study: a model trained on the mass finds about half of the masses
+
+| Planned test | Result | Holm p |
+|---|---|---|
+| **1. Found: masses the outline mostly misses against the rest (main)** | 6 of 32 (19%) against 96 of 165 (58%) | 0.0001 |
+| 2. Found: small masses against the rest | 41 of 82 (50%) against 61 of 115 (53%) | 0.77 |
+| 3. Best candidate hits: near the outline against the whole scan | 93 against 89 of 197 | 0.58 |
+
+**The masses that the outline leaves out are also harder to find** for a model trained only on masses. The tests show no clear effect of small size, and no clear gain in the best candidate from searching only near the outline.
+
+| Estimate [95% CI] | Whole scan | Within 10 mm of the outline |
+|---|---|---|
+| Share of masses found | 0.518 [0.447, 0.589] | 0.508 [0.437, 0.579] |
+| False candidates per patient | 1.75 [1.53, 1.99] | 0.66 [0.55, 0.78] |
+| Best candidate hits | 0.452 [0.381, 0.523] | 0.472 [0.401, 0.543] |
+
+Staying near the outline removed about 60% of the false candidates and lost 2 of the 102 found masses. This is an estimate and was not one of the tests.
+
+**Outline and volume.** Mean mass Dice was 0.232 (0.199 to 0.266) over all patients and 0.424 (0.389 to 0.459) in the 102 found masses. The drawn volume was too small, with a median of 0.62 of the true volume (0.51 to 0.73), and was within 30% of the true volume in 23% of the found masses. Its rank correlation with the true volume was 0.54. This is not accurate enough to measure a mass.
+
+![Figure 7](../outputs/paper/fig_mass3d.png)
+
+*Figure 7. A: share of masses found, with 95% Wilson intervals. The split into three sizes is exploratory. B: drawn against true volume for the 102 found masses.*
+
+![Figure 8](../outputs/paper/fig_mass3d_examples.png)
+
+*Figure 8. Six patients chosen by rank of mass Dice (10th, 40th, 55th, 70th, 85th and 97th percentile), not by eye, in the slice with the most mass. Yellow: expert. Magenta: model.*
+
+The rest is exploratory, written after the result was seen (`outputs/paper/mass3d_explore.md`):
+
+- **The model learned its training patients and not the general rule.** For 40 patients read twice, the model that had trained on them found 39 masses with a mean Dice of 0.623. The model that had not found 20, with a mean Dice of 0.207.
+- Among small masses, 0 of the 13 that the outline mostly misses were found, against 41 of the other 69. The gap in test 1 is therefore not only an effect of size.
+- Large masses (over 20 cm³) were found in 8 of 20 patients, and the drawn part of those was small (median 0.15 of the true volume).
+- Of the 95 masses not found, 32 were partly drawn with too little overlap. In 63 nothing was drawn inside the mass, and in 53 of those the probability stayed below 0.1 everywhere in it, so a lower cut would not have found them.
+- Using the long 3D outline instead of the 2D outline gives a similar picture: 7 of the 34 masses it mostly misses were found.
+- Whether a mass was found was hardly linked to its brightness (ρ = 0.06) or to its difference from the pancreas (ρ = −0.09).
+
 ## 6. Discussion
 
 **The gap.** A single average Dice hides which tissue is missing. Between 16% (197 patients) and 23% (84 patients) of masses were mostly outside the outline of the small 2D model, often while the normal pancreas was found. The 3D comparison gives a direct example: mean Dice rose by 0.098 and the number of mostly missed masses went from 32 to 34. A reader shown only the Dice scores would not learn that.
@@ -268,7 +320,11 @@ The rest is exploratory, written after the long result was seen (`outputs/paper/
 
 **Does leaving the outline mean the mass is lost?** The first version of this paper said so. The source it cited [5] uses a padded box, and in Section 5.5 a box around every piece of the outline, grown by 10 mm, held at least 95% of the mass in 194 of 197 patients. The concern stands only for systems that search inside the outline itself.
 
-**Small tumours.** Small masses were missed too: 13 of 82 in the planned study. Whether small tumours are *detected* is a separate question, and this project has not tested it yet (Stage 4 of the roadmap).
+**Can a second model rescue the masses that the outline leaves out?** Not this one. It found 6 of 32. The mass model started from a 3D pancreas model and was trained on the same patients, so the two may share the same weaknesses, and a different or stronger detector could behave differently. The result does not say *why* these masses are hard. It does mean that a wide search region alone is not a proven answer: the mass can be inside the region and still not be found.
+
+**Small tumours.** The outline mostly missed 13 of 82 small masses, and the mass model found 41 of 82. The planned test showed no clear difference between small masses and the rest. These numbers cannot be compared with the sensitivity of Chen et al. [4], which is per patient, for cancer, and tested with healthy controls.
+
+**Why the mass model is weak.** The gap between patients it trained on and hidden patients is large. The training had about 158 patients per fold and no augmentation, meaning no artificial variation of the scans. More steps alone would probably not close that gap. nnU-Net, which augments heavily [3], reached a mass Dice of 0.523 on the challenge test set [6].
 
 **Why the fix failed.** Under a budget of 5 epochs at a constant learning rate, the mass class was hard to learn: it collapsed in v1 and made training unstable in v2. Only 20 of the 197 training patients have a mass larger than 20 cm³, so the model sees few examples of the size group with the highest miss rate. The result does not show that mass-aware training cannot work. nnU-Net learns the mass class with longer training, 3D context and careful scheduling [3, 6]. It shows that this simple change, at this scale, is not enough.
 
@@ -279,6 +335,8 @@ The rest is exploratory, written after the long result was seen (`outputs/paper/
 - **One training run per model.** Differences between runs with different random seeds were not measured, so small differences between models may be noise.
 - **Short, low-resolution training.** 5 epochs at 256×256 pixels in 2D, and at most 20,000 steps in 3D, far from current practice [3].
 - **The 3D comparison changes several things at once,** and the longer run was planned after the short one had failed. Its length was a guess and was not tuned. The two 3D runs also used different hardware and software versions.
+- **The mass model saw only patients with a mass.** It cannot say how often it would raise a false alarm in a healthy person, and it cannot answer "cancer or not". It had one short training per fold, no augmentation and one seed.
+- **The main test of the mass model uses a group defined by earlier results on the same patients,** and that group has only 32 patients. The plan and code were proposed and run by an AI assistant, and were not public before the result.
 - **Few large masses.** Only 6 of the 84 evaluated patients have a mass larger than 20 cm³, so the size result there rests on few cases. The planned study has 20.
 - **No cyst or tumour label.** MSD labels a "mass (cyst or tumour)" [2]. Dark masses may often be cysts, but the data cannot confirm this, so the paper does not claim it.
 - **Too few patients for the causal test.** Fourteen qualified and 20 were required.
@@ -292,26 +350,28 @@ The rest is exploratory, written after the long result was seen (`outputs/paper/
 
 ## 8. Conclusion and next steps
 
-Measured tissue by tissue, a small 2D model left most of the mass outside the pancreas outline in 16% to 23% of patients, which one Dice score hides. A 3D model with a clearly higher Dice mostly missed about as many masses (34 against 32 of 197). In 2D, darker masses were left out more often in every group, and larger ones in two of three. Whether low brightness is the cause is unresolved. The model responds to brightness, but only 14 of the 32 missed masses in the planned study were at least 20 HU darker than the pancreas. A first fix, learning the mass as its own class, did not close the gap.
+Measured tissue by tissue, a small 2D model left most of the mass outside the pancreas outline in 16% to 23% of patients, which one Dice score hides. A 3D model with a clearly higher Dice mostly missed about as many masses (34 against 32 of 197). In 2D, darker masses were left out more often in every group, and larger ones in two of three. Whether low brightness is the cause is unresolved. The model responds to brightness, but only 14 of the 32 missed masses in the planned study were at least 20 HU darker than the pancreas. A first fix, learning the mass as its own class, did not close the gap. A 3D model trained only on the mass found about half of all masses, and only 6 of the 32 that the 2D outline mostly misses.
 
 Next steps:
 
 1. A radiologist reads 20 cases without seeing the results, to say what the masses are and whether the outlines are right.
 2. A second person repeats the planned studies with one command (`python scripts/reproduce.py full`).
 3. A new plan on new patients for what the exploratory analysis suggested: whether masses unlike the pancreas in *either* direction, or masses that bulge out of it, are left out. It needs a control that really changes brightness.
+4. A new plan that trains the mass model with augmentation, to see whether the gap between seen and hidden patients closes and whether the masses that the outline misses are then found.
 
 ## Use of AI tools
 
-This project was carried out with an AI assistant (Claude, by Anthropic). The assistant acted as a mentor, proposed the research question and the four plans, wrote most of the code and all of the planned-study code, designed and ran the statistics, drew the figures, searched for the references and read them where they were open, and drafted this paper. The author made the project decisions, ran the earlier experiments and the 3D training, accepted the plans and published them. The first version of this paper said that the author had checked the results. That was not accurate: the recalculation that found the errors listed at the top was done by the assistant. No person other than the author has reviewed this work.
+This project was carried out with an AI assistant (Claude, by Anthropic). The assistant acted as a mentor, proposed the research question and the five plans, wrote most of the code and all of the planned-study code, designed and ran the statistics, drew the figures, searched for the references and read them where they were open, and drafted this paper. The author made the project decisions, ran the earlier experiments and the 3D pancreas training, accepted the first four plans and published them. The fifth plan (`paper/plan_mass.md`) was written, run and scored by the assistant overnight, after the author had given it a free hand and before the author had read the plan. The first version of this paper said that the author had checked the results. That was not accurate: the recalculation that found the errors listed at the top was done by the assistant. No person other than the author has reviewed this work.
 
 ## Reproducibility
 
 - Quick check from the saved per-patient results: `python scripts/reproduce.py`. It redoes the tables of Sections 5.5 to 5.7 and compares them with the saved ones. `python scripts/reproduce.py full` also retrains the five models. The full mode has not been run yet.
 - 3D comparison: `scripts/make_volumes.py`, then `scripts/train_3d.py` (add `long` for 20,000 steps), then `scripts/cv3d_stats.py run` (add `cv3d_long`). `reproduce.py` does not cover it. The same seed gave slightly different training losses in two runs on the Kaggle GPU, so a repeat will be close and not identical. Tables: `outputs/paper/cv3d_tables.md`, `cv3d_long_tables.md`. Exploratory: `cv3d_explore.md`, `cv3d_long_explore.md`.
-- Plans: `paper/analysis_plan.md`, `paper/causal_plan.md`, `paper/plan_3d.md`, `paper/plan_3d_long.md`. Tables: `outputs/paper/cv_tables_1.md`, `causal_tables.md`, `causal_explore.md`. Sections 5.1 to 5.4: `scripts/paper_eval.py`, `scripts/paper_stats.py`, `outputs/paper/tables.md`.
+- Mass model: `scripts/make_volumes.py`, `scripts/train_3d.py`, `scripts/save_outlines.py` (once per fold), `scripts/train_mass3d.py`, then `scripts/mass3d_stats.py run`. Tables: `outputs/paper/mass3d_tables.md`. Exploratory: `scripts/mass3d_explore.py`, `outputs/paper/mass3d_explore.md`. `reproduce.py` does not cover it.
+- Plans: `paper/analysis_plan.md`, `paper/causal_plan.md`, `paper/plan_3d.md`, `paper/plan_3d_long.md`, `paper/plan_mass.md`. Tables: `outputs/paper/cv_tables_1.md`, `causal_tables.md`, `causal_explore.md`. Sections 5.1 to 5.4: `scripts/paper_eval.py`, `scripts/paper_stats.py`, `outputs/paper/tables.md`.
 - Split: `splits.json` (seed 42). Training seed 0 for every model.
 - Per-patient results: `outputs/paper/results_val.csv`, `outputs/paper/results_test.csv`, and `outputs/paper/results_val_mass_v1.csv` for the collapsed first attempt.
-- Training logs: `outputs/train_log_*.csv`.
+- Training logs: `outputs/train_log_*.csv` and `outputs/train_log_mass3d.txt`.
 - Hardware: Apple M3 laptop GPU (MPS), PyTorch 2.15, MONAI 1.6.1. The 20,000-step 3D run: Kaggle, Tesla T4 GPU, PyTorch 2.11, MONAI 1.6.1.
 
 ## References
