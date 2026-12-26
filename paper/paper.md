@@ -118,7 +118,7 @@ The 2D models see one slice at a time. `paper/plan_3d.md` asks whether a model t
 
 The first run had 4,000 steps. After its result was known, a second plan (`paper/plan_3d_long.md`) changed one setting, the number of steps, to 20,000, and kept the rule. The second plan also ruled out trying a third length without a new plan. The longer run used a Kaggle GPU instead of the laptop.
 
-Both plans were public before the training they describe. The script that applies the rule was published after three of the five short folds had finished, before their scores were opened. A first attempt at the long run stopped partway. It was restarted from the beginning, and none of its scores were used. After the long result, only the column labels of one table were changed in that script.
+Both plans were pushed to GitHub before the training they describe, but the repository may not have been visible to others at that time (Section 7). The script that applies the rule was pushed after three of the five short folds had finished, before their scores were opened. A first attempt at the long run stopped partway. It was restarted from the beginning, and none of its scores were used. After the long result, only the column labels of one table were changed in that script.
 
 ### 4.7 Planned study: finding the mass itself
 
@@ -344,7 +344,7 @@ The rest is exploratory, written after the result was seen (`outputs/paper/mass3
 - **Edited scans are not real patients.** An edit changes brightness but cannot turn a cyst into a solid tumour, and the fade at the rim gives small and thin masses a smaller shift than asked for.
 - **Shape, bulging and position were only observed,** so they cannot be ruled out as causes.
 - **Nobody has checked the labels.** No radiologist has read these cases, and whether a miss is fluid, bowel or a bulge is not claimed.
-- **The plans were not registered with a registry.** Their only public timestamp is the repository.
+- **The plans were not registered with a registry.** Their only timestamps are the commits and pushes in the repository. It was created as a public repository on 2026-11-14, was found to be private on 2026-12-26, and was made public again that day. When it became private is not known. An earlier version of this paper said that the two 3D plans were public before training, which cannot be confirmed.
 - **One dataset, one hospital.** All scans come from one centre [1]. The patients all had resection of a mass, so there are no healthy pancreases.
 - **The validation group was used to choose between experiments,** so validation numbers are slightly optimistic. The test numbers are not.
 
