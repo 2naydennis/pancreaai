@@ -90,9 +90,10 @@ python scripts/view_scan.py
 | `cv3d_explore.py` | Exploratory: why the short 3D run draws too little |
 | `cv3d_long_explore.py` | Exploratory: drawn size, shared misses and the 2D against 3D figure for the long run |
 | `pack_kaggle.py` | Packs the volumes and scripts for the Kaggle run |
-| `train_mass3d.py` | Stages 4 and 5: trains a 3D model that looks only for the mass, on the same five folds. Continues from the last save if it was stopped |
+| `train_mass3d.py` | Stages 4 and 5: trains a 3D model that looks only for the mass, on the same five folds. Continues from the last save if it was stopped. Add `aug` for the run with augmentation |
 | `save_outlines.py` | Saves the 2D model's pancreas outline of each hidden patient. Run as `python scripts/save_outlines.py FOLD` |
 | `mass3d_stats.py` | Applies the rules of `paper/plan_mass.md`. Run with `test`, `check` or `run` |
+| `mass3d_aug_stats.py` | Applies the rules of `paper/plan_mass_aug.md`. Run with `test`, `seen` or `run` |
 | `mass3d_explore.py` | Exploratory: which masses are lost, seen against hidden patients, and the two figures. Run with `fit` first |
 | `app.py` | Demo: shows the pancreas outline and the mass candidates on a scan. Run as `streamlit run scripts/app.py`. Needs the dataset and the trained models, which are not in this repository |
 | `reproduce.py` | One command that redoes the tables of the planned studies and compares them with the saved ones |
