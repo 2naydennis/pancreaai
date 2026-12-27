@@ -39,6 +39,11 @@ The new test groups are filled first. If fewer than 200 patients are left for tr
 
 **Done before this plan was published (2026-12-27):** the overlap check recognised all 5 scans marked as MSD, each with an identical histogram. The download was started. The first five converted scans were looked at with their outlines, to check the conversion. They belong to the new cancer test group. No model had been run on them, and nothing in the plan was changed because of them.
 
+**Changes after publication, before any training (2026-12-27).** The published version is commit d736180. No mass model had read a PANORAMA scan when these were made.
+
+1. *Two scans are left out and not replaced.* For 100936_00001 (new test, cancer) and 100028_00001 (extra training), the scan file and the outline file give different slice thickness, so the true size of the mass is unknown. That leaves 279 extra training patients and 99 new test patients with cancer. No scan matched one of ours.
+2. *The safety check failed the first time* (median pancreas Dice 0.183). Many scans were stored upside down: their slices ran from head to foot and not from foot to head, and the file did not say so. `scripts/panorama_direction.py` trains a small model on our own 197 patients to tell the direction. It was right on all 42 of our validation scans, which were used only for this, and on all 314 new scans whose file holds a full position record. It found 96 upside-down scans (77 extra training, 19 new test with cancer, 0 without cancer), all among the 144 without that record. They were turned over. The list is in `outputs/paper/panorama_direction.csv`. The safety check then passed (median 0.624).
+
 ## The one change
 
 Everything stays as in `paper/plan_mass.md`: the 197 patients and five folds, network, starting weights, 6,000 steps, learning rate, loss, seed 0, last weights, no augmentation. Only the list of training patients grows, from about 158 to about 438 per fold. Each patient in the list is equally likely to be drawn.
@@ -85,7 +90,7 @@ No other number of patients, mix of patients or number of steps will be tried un
 - The false alarm share comes from 80 selected patients of another hospital, scanned on other machines and younger than most cancer patients. It is not a real-world rate.
 - One seed.
 - The licence does not allow commercial use, and the dataset must be cited. No PANORAMA scan or picture will be put in this repository.
-- The 42 test and 42 validation patients of MSD are not used.
+- The 42 test patients of MSD are not used. The 42 validation patients are used only to check the scan direction (see the changes above).
 - Anything not listed here is labelled exploratory.
 
 ## Source

@@ -96,6 +96,7 @@ python scripts/view_scan.py
 | `mass3d_stats.py` | Applies the rules of `paper/plan_mass.md`. Run with `test`, `check` or `run` |
 | `mass3d_aug_stats.py` | Applies the rules of `paper/plan_mass_aug.md`. Run with `test`, `seen` or `run` |
 | `panorama_data.py` | Picks the extra patients of `paper/plan_more_patients.md`, downloads and converts them, and checks that none is already in our dataset. Run with `pick`, `known` or `fetch` |
+| `panorama_direction.py` | Finds the PANORAMA scans stored upside down and turns them over. Run with `headers`, `learn`, `judge`, then `turn` |
 | `mass3d_more_stats.py` | Applies the rules of `paper/plan_more_patients.md`. Run with `test`, `safe`, `seen` or `run` |
 | `mass3d_aug_check.py` | Counts the augmentation result again with separate code, and adds exploratory numbers |
 | `mass3d_explore.py` | Exploratory: which masses are lost, seen against hidden patients, and the two figures. Run with `fit` first |
