@@ -11,14 +11,14 @@ A student research project: deep learning models that find and outline the pancr
 | 1 | Foundations: environment, CT basics, how a model learns | Done |
 | 2 | Data: download, patient-level split, dataset statistics | Done |
 | 3 | Pancreas segmentation with a U-Net | In progress. The 2D and 3D results and the planned studies are written up in [paper/paper.md](paper/paper.md) |
-| 4 | Tumor detection | First study done: about half of the masses are found (row 12). Plan: [paper/plan_mass.md](paper/plan_mass.md) |
+| 4 | Tumor detection | Two studies done: about half of the masses are found, with or without augmentation (rows 12 and 13). Plans: [paper/plan_mass.md](paper/plan_mass.md), [paper/plan_mass_aug.md](paper/plan_mass_aug.md) |
 | 5 | Tumor segmentation and volume | First study done, same model: outlines and volumes are not accurate yet (row 12) |
 | 6 | Research: small tumors, error analysis, comparison with papers | In progress. Small masses and errors of the mass model are in Section 5.9 of the paper |
 | 7 | Streamlit app | First version works on this computer: `streamlit run scripts/app.py`. Not a medical device |
 
 ## Experiment log
 
-Rows 1 to 6 are scored on the 42 validation patients. Row 7 used the 42 locked test patients, once, for the research paper. Rows 8 to 12 use the 197 training patients, each scored by a model that had not seen them.
+Rows 1 to 6 are scored on the 42 validation patients. Row 7 used the 42 locked test patients, once, for the research paper. Rows 8 to 13 use the 197 training patients, each scored by a model that had not seen them.
 
 | # | Date | What was tried | Result | Conclusion |
 |---|---|---|---|---|
@@ -34,6 +34,7 @@ Rows 1 to 6 are scored on the 42 validation patients. Row 7 used the 42 locked t
 | 10 | 2026-12-12 | Planned 3D study (`paper/plan_3d.md`): MONAI 3D U-Net (4.8 million weights), 4,000 steps of 96×96×48 cubes, on the same five folds of the 197 training patients, compared patient by patient with the 2D small model | Share of mass inside: 3D 0.559, 2D 0.793, difference −0.234 [−0.279, −0.189]. Normal pancreas inside: 0.513 against 0.708. Dice 0.602 against 0.666. Mostly missed: 81 against 32 | **3D keeps less of the mass inside**, by the rule written before training. Exploratory check (`cv3d_explore.py`): the 3D model draws about 0.6 of the true size, even on patients it trained on, so it is undertrained, not broken; the outlines line up with the scan. A lower cutoff helps a little (share of mass inside 0.665 at 0.1) but does not reach 2D. This tests this short 3D training, not whether 3D can help. Two notes: `cv3d_stats.py` was pushed after three folds had finished, unopened, and it matches the copy written before training; the scores use the same formulas as the 2D study in a new file, not the same code |
 | 11 | 2026-12-24 | Planned longer 3D run (`paper/plan_3d_long.md`): the same 3D model and folds as row 10, 20,000 steps instead of 4,000, on a Kaggle GPU | Share of mass inside: 3D 0.803, 2D 0.793, difference +0.010 [−0.020, +0.040]. Mostly missed: 34 against 32 (McNemar p = 0.82). Normal pancreas inside: 0.756 against 0.708, difference +0.048 [+0.030, +0.066]. Dice 0.764 against 0.666, difference +0.098 [+0.085, +0.111] | **No clear difference** in how much of the mass is kept inside, by the rule written before training. The 3D model does outline the organ better, so a better Dice did not mean fewer missed masses. Row 10's poor result came from too little training. Exploratory check (`cv3d_long_explore.py`): 3D draws about 0.95 of the true size, and about 82% of its drawing is correct against 67% for 2D. 23 masses are mostly missed by both models. Limits: one run per fold, one seed, and 3D and 2D differ in more than one way. Three notes: a first run stopped partway and was restarted from the beginning, and none of its scores were used; the same seed gave slightly different losses in the two runs, so a repeat would not match exactly; after the result, only the column labels of the long-against-short table were changed in `cv3d_stats.py` |
 | 12 | 2026-12-25 | Planned study (`paper/plan_mass.md`): a 3D U-Net trained only on the mass, 6,000 steps, same five folds of the 197 training patients. Can it find the mass? | Found 102 of 197 masses (52%), with 1.75 false candidates per patient. Masses the 2D outline mostly misses: 6 of 32 found, against 96 of 165 (Holm p = 0.0001). Small against the rest: 41 of 82 against 61 of 115 (p = 0.77). Mass Dice 0.232. Drawn volume 0.62 of the true volume (median, found masses) | The masses the outline leaves out are also the ones this model tends to miss. It is a weak detector. Exploratory: it found 39 of 40 masses in patients it trained on and 20 of the same 40 when they were hidden, so it needs more variety in training (augmentation), not only more steps |
+| 13 | 2026-12-27 | Planned study (`paper/plan_mass_aug.md`): the model of row 12 trained again with augmentation (random turns, sizes, brightness and noise). Nothing else changed | Found 99 of 197 masses against 102 without it (gained 12, lost 15, p = 0.70). False candidates per patient 1.82 against 1.75. Mass Dice 0.223 against 0.232. Masses the outline mostly misses: 5 of 32 found | **No clear difference**, by the rule written before training. The gap in Dice between seen and hidden patients also stayed about the same (0.398 against 0.416). The idea in row 12, that more variety would fix it, was not supported: this augmentation is too weak or is not the answer. Not tested: stronger augmentation, more patients |
 
 Files: `outputs/train_log_unet_small.csv`, `outputs/val_results_unet_small.csv`, `outputs/threshold_results.csv`, `outputs/train_log_unet_big.csv`, `outputs/val_results_unet_big.csv`, `outputs/train_log_unet_3slice.csv`, `outputs/val_results_unet_3slice.csv`, `outputs/train_log_unet_mass_v1.csv`, `outputs/train_log_unet_mass.csv`, and everything in `outputs/paper/`.
 
@@ -90,10 +91,13 @@ python scripts/view_scan.py
 | `cv3d_explore.py` | Exploratory: why the short 3D run draws too little |
 | `cv3d_long_explore.py` | Exploratory: drawn size, shared misses and the 2D against 3D figure for the long run |
 | `pack_kaggle.py` | Packs the volumes and scripts for the Kaggle run |
-| `train_mass3d.py` | Stages 4 and 5: trains a 3D model that looks only for the mass, on the same five folds. Continues from the last save if it was stopped. Add `aug` for the run with augmentation |
+| `train_mass3d.py` | Stages 4 and 5: trains a 3D model that looks only for the mass, on the same five folds. Continues from the last save if it was stopped. Add `aug` for the run with augmentation, or `more` for the run with extra patients |
 | `save_outlines.py` | Saves the 2D model's pancreas outline of each hidden patient. Run as `python scripts/save_outlines.py FOLD` |
 | `mass3d_stats.py` | Applies the rules of `paper/plan_mass.md`. Run with `test`, `check` or `run` |
 | `mass3d_aug_stats.py` | Applies the rules of `paper/plan_mass_aug.md`. Run with `test`, `seen` or `run` |
+| `panorama_data.py` | Picks the extra patients of `paper/plan_more_patients.md`, downloads and converts them, and checks that none is already in our dataset. Run with `pick`, `known` or `fetch` |
+| `mass3d_more_stats.py` | Applies the rules of `paper/plan_more_patients.md`. Run with `test`, `safe`, `seen` or `run` |
+| `mass3d_aug_check.py` | Counts the augmentation result again with separate code, and adds exploratory numbers |
 | `mass3d_explore.py` | Exploratory: which masses are lost, seen against hidden patients, and the two figures. Run with `fit` first |
 | `app.py` | Demo: shows the pancreas outline and the mass candidates on a scan. Run as `streamlit run scripts/app.py`. Needs the dataset and the trained models, which are not in this repository |
 | `reproduce.py` | One command that redoes the tables of the planned studies and compares them with the saved ones |
@@ -120,10 +124,14 @@ tar -xf data/Task07_Pancreas.tar -C data
 
 Citation: Simpson et al., "A large annotated medical image dataset for the development and evaluation of segmentation algorithms", arXiv:1902.09063.
 
+### Extra patients
+
+The study in `paper/plan_more_patients.md` also uses part of the PANORAMA public training set (CC BY-NC 4.0, non-commercial). No PANORAMA scan or picture is in this repository. Citation: Alves et al., "The PANORAMA Study Protocol: Pancreatic Cancer Diagnosis - Radiologists Meet AI", https://doi.org/10.5281/zenodo.10599559. Its 80 scans without pancreatic cancer come from Roth et al., "Data From Pancreas-CT", https://doi.org/10.7937/K9/TCIA.2016.tNB1kqBU.
+
 ## Setup
 
 ```bash
 uv venv --python 3.12
 source .venv/bin/activate
-uv pip install torch monai numpy SimpleITK scikit-learn matplotlib streamlit
+uv pip install torch monai numpy SimpleITK scikit-learn matplotlib streamlit requests
 ```

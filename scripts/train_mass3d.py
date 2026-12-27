@@ -4,10 +4,14 @@
 #      python scripts/train_mass3d.py check   (scores the 1,000-step weights of fold 0 on the validation patients)
 #      python scripts/train_mass3d.py aug     (all folds with augmentation, paper/plan_mass_aug.md. Files are named mass3daug)
 #      python scripts/train_mass3d.py augtest (a quick check of the augmentation, nothing saved)
+#      python scripts/train_mass3d.py more    (all folds with the extra patients of paper/plan_more_patients.md. Files are named mass3dmore)
+#      python scripts/train_mass3d.py moretest (a quick check with the extra patients that are already there, nothing saved)
+#      python scripts/train_mass3d.py newtest (old and new models on the 180 new test patients, after more has finished)
 # Saves: models/mass3d_foldK.pt and data/mass_probs/NAME.npz (the mass probability of each hidden patient, 0 to 255)
 
 import os
 import sys
+import csv
 import json
 import time
 import random
@@ -23,7 +27,8 @@ PATCH, STEPS, SAVE_EVERY = (48, 96, 96), 6000, 500    # Patch is slices, rows, c
 EXTRA = 24                                            # Extra pixels on each side, so a turned cube has no empty corners.
 MODE = sys.argv[1] if len(sys.argv) > 1 else "run"
 AUG = MODE.startswith("aug")
-TAG, PROBS = ("mass3daug", "data/mass_probs_aug") if AUG else ("mass3d", "data/mass_probs")
+MORE = MODE.startswith("more")
+TAG, PROBS = ("mass3daug", "data/mass_probs_aug") if AUG else ("mass3dmore", "data/mass_probs_more") if MORE else ("mass3d", "data/mass_probs")
 folder = "data/Task07_Pancreas"
 device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 
@@ -36,6 +41,23 @@ def load(name):
     d = np.load("data/volumes/" + name.replace(".nii.gz", ".npz"))
     image, mask = d["image"], d["mask"]
     # Remember where the mass and the pancreas are, so a cube can be centred on them.
+    return image, mask, np.flatnonzero(mask == 2), np.flatnonzero(mask > 0)
+
+# The extra patients of one group, without any scan that turned out to be one of ours.
+def panorama(group):
+    same = {r["study"]: r["same_as"] for r in csv.DictReader(open("data/panorama/overlap.csv"))}
+    return sorted(r["study"] for r in csv.DictReader(open("outputs/paper/panorama_patients.csv")) if r["group"] == group and same.get(r["study"]) == "")
+
+# Extra patients stay on the disk and only the cubes are read, because all of them together do not fit in memory.
+def load_extra(study):
+    path = "data/panorama/open/" + study
+    if not os.path.exists(path + "_mask.npy"):
+        os.makedirs("data/panorama/open", exist_ok=True)
+        d = np.load(f"data/panorama/volumes/{study}.npz")
+        for key in ("image", "mask"):
+            np.save(path + "_part.npy", d[key])
+            os.replace(path + "_part.npy", f"{path}_{key}.npy")
+    image, mask = [np.load(f"{path}_{key}.npy", mmap_mode="r") for key in ("image", "mask")]
     return image, mask, np.flatnonzero(mask == 2), np.flatnonzero(mask > 0)
 
 # The same cube with extra pixels on each side in the slice. Outside the scan it is filled with 0.
@@ -87,14 +109,14 @@ def new_model():
                 strides=(2, 2, 2, 2), num_res_units=2).to(device)
 
 def train(k, volumes, steps):
-    use = [n for n in names if n not in folds[k]]
+    use = [n for n in names if n not in folds[k]] + extra
     assert not set(use) & set(folds[k])    # No hidden patient may leak in.
     torch.manual_seed(0)
     model, rng, first, total, start = new_model(), np.random.default_rng(0), 1, 0, time.time()
     aug_rng = np.random.default_rng(1)    # Its own random numbers, so the cubes are the same as without augmentation.
     optimizer, loss_fn = torch.optim.Adam(model.parameters(), lr=0.001), DiceCELoss(sigmoid=True)
     path = f"models/{TAG}_fold{k}_part.pt"
-    if os.path.exists(path) and MODE in ("run", "aug"):
+    if os.path.exists(path) and MODE in ("run", "aug", "more"):
         part = torch.load(path, map_location=device, weights_only=False)
         model.load_state_dict(part["model"])
         optimizer.load_state_dict(part["optimizer"])
@@ -121,7 +143,7 @@ def train(k, volumes, steps):
         if step % 100 == 0 or step == steps:
             print(f"   step {step} loss {total / ((step - 1) % 100 + 1):.3f} minutes {(time.time() - start) / 60:.1f}", flush=True)
             total = 0
-        if MODE in ("run", "aug") and step % SAVE_EVERY == 0:
+        if MODE in ("run", "aug", "more") and step % SAVE_EVERY == 0:
             part = {"model": model.state_dict(), "optimizer": optimizer.state_dict(), "rng": rng.bit_generator.state, "aug_rng": aug_rng.bit_generator.state, "step": step}
             torch.save(part, path + ".tmp")
             os.replace(path + ".tmp", path)
@@ -130,17 +152,41 @@ def train(k, volumes, steps):
     return model.eval()
 
 # The probability of mass in every voxel of the original slices (every second pixel across), as 0 to 255.
-def predict(model, name):
-    image = np.load("data/volumes/" + name.replace(".nii.gz", ".npz"))["image"]
+def probability(model, image):
     x = torch.from_numpy(image[None, None].astype(np.float32) / 255)
     with torch.no_grad():
-        prob = torch.sigmoid(sliding_window_inference(x, PATCH, 4, model, overlap=0.25, sw_device=device, device="cpu"))
+        return torch.sigmoid(sliding_window_inference(x, PATCH, 4, model, overlap=0.25, sw_device=device, device="cpu"))
+
+def predict(model, name):
+    image = np.load("data/volumes/" + name.replace(".nii.gz", ".npz"))["image"]
+    prob = probability(model, image)
     reader = sitk.ImageFileReader()
     reader.SetFileName(folder + "/labelsTr/" + name)
     reader.ReadImageInformation()
     columns, rows, slices = reader.GetSize()
     prob = F.interpolate(prob, size=(slices, (rows + 1) // 2, (columns + 1) // 2), mode="trilinear", align_corners=True)
     return (prob[0, 0].numpy() * 255).round().astype(np.uint8)
+
+# The new test patients: the average probability of the five fold models, on the original slices.
+def new_patients(tag):
+    models = []
+    for k in range(5):
+        model = new_model()
+        model.load_state_dict(torch.load(f"models/{tag}_fold{k}.pt", map_location=device))
+        models.append(model.eval())
+    place = f"data/panorama/probs_{tag}"
+    os.makedirs(place, exist_ok=True)
+    for study in panorama("test_cancer") + panorama("test_no_cancer"):
+        if os.path.exists(f"{place}/{study}.npz"):
+            continue
+        d = np.load(f"data/panorama/volumes/{study}.npz")
+        prob = sum(probability(m, d["image"]) for m in models) / len(models)
+        prob = F.interpolate(prob, size=d["truth"].shape, mode="trilinear", align_corners=True)
+        np.savez_compressed(f"{place}/part.npz", prob=(prob[0, 0].numpy() * 255).round().astype(np.uint8))
+        os.replace(f"{place}/part.npz", f"{place}/{study}.npz")
+        print(tag, study, flush=True)
+
+extra = []
 
 if __name__ == "__main__":
     os.makedirs(PROBS, exist_ok=True)
@@ -150,14 +196,26 @@ if __name__ == "__main__":
         for name in split["val"]:
             np.savez_compressed("data/mass_probs/" + name.replace(".nii.gz", "_check.npz"), prob=predict(model.eval(), name))
         print("scored", len(split["val"]), "validation patients")
-    elif MODE in ("test", "augtest"):
+    elif MODE == "newtest":
+        assert all(os.path.exists(f"models/mass3dmore_fold{k}.pt") for k in range(5)), "the training has not finished"
+        for tag in ("mass3d", "mass3dmore"):
+            new_patients(tag)
+    elif MODE in ("test", "augtest", "moretest"):
         volumes = {n: load(n) for n in names[:12]}
         names = names[:12]
+        if MORE:
+            extra = panorama("extra")[:8]
+            volumes.update({n: load_extra(n) for n in extra})
         folds = [names[k::5] for k in range(5)]
         prob = predict(train(0, volumes, 5), folds[0][0])
         print("test run worked", prob.shape, prob.max())
     else:
         volumes = {n: load(n) for n in names}
+        if MORE:
+            extra = panorama("extra")
+            assert 200 <= len(extra) <= 280 and not set(extra) & set(panorama("test_cancer") + panorama("test_no_cancer"))
+            volumes.update({n: load_extra(n) for n in extra})
+            print("extra training patients:", len(extra), flush=True)
         for k in range(5):
             if os.path.exists(f"models/{TAG}_fold{k}.pt"):
                 print("fold", k, "already done")
